@@ -1,0 +1,16 @@
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap");
+
+html,
+body,
+#__next {
+  height: 100%;
+}
+
+body {
+  background: radial-gradient(circle at 15% 20%, #f8fbff 0, #f1f5f9 35%, #e2e8f0 100%);
+  color: #0f172a;
+}
+
+* {
+  box-sizing: border-box;
+}

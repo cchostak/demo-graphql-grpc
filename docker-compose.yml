@@ -1,0 +1,110 @@
+version: "3.9"
+
+services:
+  opensearch:
+    image: opensearchproject/opensearch:2.11.1
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - DISABLE_SECURITY_PLUGIN=true
+      - OPENSEARCH_INITIAL_ADMIN_PASSWORD=admin
+      - bootstrap.memory_lock=true
+      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200 >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+      - "9200:9200"
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    networks:
+      - mesh
+
+  products:
+    build:
+      context: .
+      dockerfile: services/products/Dockerfile
+    restart: unless-stopped
+    environment:
+      - PORT=8001
+      - GRPC_PORT=50051
+      - OPENSEARCH_HOST=http://opensearch:9200
+    ports:
+      - "8001:8001"
+      - "50051:50051"
+    depends_on:
+      - opensearch
+    networks:
+      - mesh
+
+  customers:
+    build:
+      context: .
+      dockerfile: services/customers/Dockerfile
+    environment:
+      - PORT=8002
+      - GRPC_PORT=50052
+    ports:
+      - "8002:8002"
+      - "50052:50052"
+    networks:
+      - mesh
+
+  invoices:
+    build:
+      context: .
+      dockerfile: services/invoices/Dockerfile
+    environment:
+      - PORT=8003
+      - GRPC_PORT=50053
+    ports:
+      - "8003:8003"
+      - "50053:50053"
+    networks:
+      - mesh
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    environment:
+      - PORT=8080
+      - PRODUCTS_GRPC=products:50051
+      - CUSTOMERS_GRPC=customers:50052
+      - INVOICES_GRPC=invoices:50053
+    depends_on:
+      - products
+      - customers
+      - invoices
+    ports:
+      - "8080:8080"
+    networks:
+      - mesh
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    environment:
+      # Browser needs to reach the gateway via host port mapping
+      - NEXT_PUBLIC_GRAPHQL_URL=http://localhost:8080/graphql
+      - NEXT_PUBLIC_PRODUCTS_API=http://localhost:8001
+    depends_on:
+      - gateway
+    ports:
+      - "3000:3000"
+    networks:
+      - mesh
+
+networks:
+  mesh:
+    driver: bridge
+
+volumes:
+  opensearch-data:
